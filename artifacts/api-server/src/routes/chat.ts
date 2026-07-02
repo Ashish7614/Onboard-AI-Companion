@@ -3,11 +3,11 @@ import { eq, asc } from "drizzle-orm";
 import { db, usersTable, chatMessagesTable, onboardingTasksTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
 import { SendChatMessageBody } from "@workspace/api-zod";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const router: IRouter = Router();
 
-const genai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY ?? "" });
+const genai = new GoogleGenerativeAI(process.env.GEMINI_API_KEY ?? "");
 
 function buildSystemPrompt(
   user: { name: string; role: string; department?: string | null; jobRole?: string | null; startDate?: string | null },
@@ -98,22 +98,22 @@ router.post("/chat/send", requireAuth, async (req, res): Promise<void> => {
   try {
     const systemPrompt = buildSystemPrompt(user, tasks);
 
-    const contents = history.map((m) => ({
+    const model = genai.getGenerativeModel({
+      model: "gemini-2.0-flash",
+      systemInstruction: systemPrompt,
+    });
+
+    // Build history excluding the last user message (we send it as the new message)
+    const chatHistory = history.slice(0, -1).map((m) => ({
       role: m.role === "assistant" ? "model" : "user" as "user" | "model",
       parts: [{ text: m.content }],
     }));
 
-    const stream = await genai.models.generateContentStream({
-      model: "gemini-2.5-flash",
-      contents,
-      config: {
-        systemInstruction: systemPrompt,
-        maxOutputTokens: 8192,
-      },
-    });
+    const chat = model.startChat({ history: chatHistory });
+    const result = await chat.sendMessageStream(parsed.data.content);
 
-    for await (const chunk of stream) {
-      const text = chunk.text;
+    for await (const chunk of result.stream) {
+      const text = chunk.text();
       if (text) {
         fullResponse += text;
         res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
