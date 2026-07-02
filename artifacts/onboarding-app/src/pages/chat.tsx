@@ -91,7 +91,7 @@ export default function Chat() {
               if (data.error) {
                 // Show the error as an assistant message so the user knows what happened
                 const errMsg = data.error.includes("billing") || data.error.includes("quota") || data.error.includes("insufficient")
-                  ? "⚠️ The AI couldn't respond — your OpenAI account has no credits. Please add billing at platform.openai.com/settings/billing."
+                  ? "⚠️ The AI couldn't respond — there was an issue with the AI service. Please try again later."
                   : `⚠️ AI error: ${data.error}`;
                 queryClient.setQueryData(getListChatMessagesQueryKey(), (old: any) => {
                   return [...(old || []), {

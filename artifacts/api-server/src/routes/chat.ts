@@ -99,7 +99,7 @@ router.post("/chat/send", requireAuth, async (req, res): Promise<void> => {
     const systemPrompt = buildSystemPrompt(user, tasks);
 
     const model = genai.getGenerativeModel({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       systemInstruction: systemPrompt,
     });
 
