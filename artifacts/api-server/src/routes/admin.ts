@@ -1,12 +1,12 @@
 import { Router, type IRouter } from "express";
 import { eq, sql } from "drizzle-orm";
 import { db, usersTable, onboardingTasksTable } from "@workspace/db";
-import { requireAuth } from "../middlewares/requireAuth";
+import { requireAdmin } from "../middlewares/requireAuth";
 import { GetAdminUserTasksParams } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.get("/admin/users", requireAuth, async (req, res): Promise<void> => {
+router.get("/admin/users", requireAdmin, async (req, res): Promise<void> => {
   const users = await db.select().from(usersTable).orderBy(usersTable.createdAt);
 
   const result = await Promise.all(
@@ -26,7 +26,7 @@ router.get("/admin/users", requireAuth, async (req, res): Promise<void> => {
   res.json(result);
 });
 
-router.get("/admin/stats", requireAuth, async (req, res): Promise<void> => {
+router.get("/admin/stats", requireAdmin, async (req, res): Promise<void> => {
   const users = await db.select().from(usersTable).orderBy(usersTable.createdAt);
 
   const userStats = await Promise.all(
@@ -73,7 +73,7 @@ router.get("/admin/stats", requireAuth, async (req, res): Promise<void> => {
   });
 });
 
-router.get("/admin/users/:userId/tasks", requireAuth, async (req, res): Promise<void> => {
+router.get("/admin/users/:userId/tasks", requireAdmin, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
   const userId = parseInt(raw, 10);
   if (isNaN(userId)) {

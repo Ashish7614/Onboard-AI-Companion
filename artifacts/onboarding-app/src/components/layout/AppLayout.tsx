@@ -44,11 +44,14 @@ function AppSidebar() {
   const { user } = useUser();
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
+  const ADMIN_EMAILS = ["ashishmundhada2002@gmail.com"];
+  const isAdmin = ADMIN_EMAILS.includes(user?.primaryEmailAddress?.emailAddress ?? "");
+
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, path: "/dashboard", testId: "link-nav-dashboard" },
     { title: "Companion Chat", icon: MessageSquare, path: "/chat", testId: "link-nav-chat" },
     { title: "Profile Setup", icon: Settings, path: "/profile", testId: "link-nav-profile" },
-    { title: "Admin View", icon: ShieldAlert, path: "/admin", testId: "link-nav-admin" },
+    ...(isAdmin ? [{ title: "Admin View", icon: ShieldAlert, path: "/admin", testId: "link-nav-admin" }] : []),
   ];
 
   return (

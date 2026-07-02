@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, Show, useClerk, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
@@ -145,6 +145,16 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   );
 }
 
+const ADMIN_EMAILS = ["ashishmundhada2002@gmail.com"];
+
+function AdminRoute() {
+  const { user, isLoaded } = useUser();
+  if (!isLoaded) return null;
+  const email = user?.primaryEmailAddress?.emailAddress ?? "";
+  if (!ADMIN_EMAILS.includes(email)) return <Redirect to="/dashboard" />;
+  return <Admin />;
+}
+
 const queryClient = new QueryClient();
 
 function ClerkProviderWithRoutes() {
@@ -170,7 +180,10 @@ function ClerkProviderWithRoutes() {
             
             <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
             <Route path="/chat"><ProtectedRoute component={Chat} /></Route>
-            <Route path="/admin"><ProtectedRoute component={Admin} /></Route>
+            <Route path="/admin">
+              <Show when="signed-in"><AdminRoute /></Show>
+              <Show when="signed-out"><Redirect to="/" /></Show>
+            </Route>
             <Route path="/profile"><ProtectedRoute component={Profile} /></Route>
 
             <Route component={NotFound} />
