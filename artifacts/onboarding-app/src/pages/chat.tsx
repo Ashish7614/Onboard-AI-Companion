@@ -88,6 +88,21 @@ export default function Chat() {
                 accumulatedResponse += data.content;
                 setStreamingText(accumulatedResponse);
               }
+              if (data.error) {
+                // Show the error as an assistant message so the user knows what happened
+                const errMsg = data.error.includes("billing") || data.error.includes("quota") || data.error.includes("insufficient")
+                  ? "⚠️ The AI couldn't respond — your OpenAI account has no credits. Please add billing at platform.openai.com/settings/billing."
+                  : `⚠️ AI error: ${data.error}`;
+                queryClient.setQueryData(getListChatMessagesQueryKey(), (old: any) => {
+                  return [...(old || []), {
+                    id: tempId + 1,
+                    role: "assistant",
+                    content: errMsg,
+                    createdAt: new Date().toISOString(),
+                    userId: 0,
+                  }];
+                });
+              }
               if (data.done) {
                 // Optimistically show the complete assistant reply immediately,
                 // then invalidate so the server's persisted version replaces it.

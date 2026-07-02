@@ -120,8 +120,11 @@ router.post("/chat/send", requireAuth, async (req, res): Promise<void> => {
 
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();
-  } catch (err) {
-    res.write(`data: ${JSON.stringify({ error: "AI service error" })}\n\n`);
+  } catch (err: any) {
+    const message = err?.message ?? "Unknown AI service error";
+    const status = err?.status ?? err?.statusCode ?? "";
+    req.log.error({ err, status }, `OpenAI error: ${message}`);
+    res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
     res.end();
   }
 });
