@@ -1,0 +1,3 @@
+- [Chat messages stale 304 cache bug](chat-cache-bug.md) — GET /chat/messages returns 304 after POST /chat/send; always set Cache-Control: no-store on mutable list endpoints.
+- [SSE proxy buffering](sse-proxy.md) — Replit proxy may buffer SSE; add X-Accel-Buffering: no header on streaming responses.
+- [Chat optimistic update pattern](chat-optimistic.md) — After SSE stream done, add assistant msg to React Query cache optimistically before invalidating, to avoid flash of empty UI.

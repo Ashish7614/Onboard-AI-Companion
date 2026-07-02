@@ -20,6 +20,7 @@ router.get("/tasks", requireAuth, async (req, res): Promise<void> => {
     .where(eq(onboardingTasksTable.userId, user.id))
     .orderBy(onboardingTasksTable.orderIndex);
 
+  res.setHeader("Cache-Control", "no-store");
   res.json(tasks);
 });
 

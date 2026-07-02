@@ -49,6 +49,7 @@ router.get("/chat/messages", requireAuth, async (req, res): Promise<void> => {
     .where(eq(chatMessagesTable.userId, user.id))
     .orderBy(asc(chatMessagesTable.createdAt));
 
+  res.setHeader("Cache-Control", "no-store");
   res.json(messages);
 });
 
@@ -88,6 +89,7 @@ router.post("/chat/send", requireAuth, async (req, res): Promise<void> => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
 
   let fullResponse = "";
 

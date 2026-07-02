@@ -43,31 +43,37 @@ export default function Chat() {
     setIsStreaming(true);
     setStreamingText("");
 
-    // Optimistically update the UI with user message
+    const tempId = Date.now();
     const tempUserMessage = {
-      id: Date.now(),
+      id: tempId,
       role: "user",
       content: userMessage,
       createdAt: new Date().toISOString(),
-      userId: 0 // Mock
+      userId: 0,
     };
-    
+
     queryClient.setQueryData(getListChatMessagesQueryKey(), (old: any) => {
       return [...(old || []), tempUserMessage];
     });
 
+    let accumulatedResponse = "";
+
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/chat/send`.replace(/\/+/g, '/'), {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/chat/send`.replace(/\/+/g, "/"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ content: userMessage }),
       });
-      
+
+      if (!res.ok) {
+        throw new Error(`Server error: ${res.status}`);
+      }
+
       const reader = res.body!.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -79,14 +85,26 @@ export default function Chat() {
             try {
               const data = JSON.parse(line.slice(6));
               if (data.content) {
-                setStreamingText(prev => prev + data.content);
+                accumulatedResponse += data.content;
+                setStreamingText(accumulatedResponse);
               }
               if (data.done) {
-                // Done, invalidate query to get the saved messages
+                // Optimistically show the complete assistant reply immediately,
+                // then invalidate so the server's persisted version replaces it.
+                const tempAssistant = {
+                  id: tempId + 1,
+                  role: "assistant",
+                  content: accumulatedResponse,
+                  createdAt: new Date().toISOString(),
+                  userId: 0,
+                };
+                queryClient.setQueryData(getListChatMessagesQueryKey(), (old: any) => {
+                  return [...(old || []), tempAssistant];
+                });
                 queryClient.invalidateQueries({ queryKey: getListChatMessagesQueryKey() });
               }
-            } catch (e) {
-              console.error("Failed to parse SSE data", e);
+            } catch {
+              // ignore malformed SSE lines
             }
           }
         }
