@@ -3,16 +3,23 @@ import { eq, asc } from "drizzle-orm";
 import { db, usersTable, chatMessagesTable, onboardingTasksTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
 import { SendChatMessageBody } from "@workspace/api-zod";
-import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 
 const router: IRouter = Router();
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const genai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY ?? "" });
 
-function buildSystemPrompt(user: { name: string; role: string; department?: string | null; jobRole?: string | null; startDate?: string | null }, tasks: { title: string; status: string; category: string }[]): string {
+function buildSystemPrompt(
+  user: { name: string; role: string; department?: string | null; jobRole?: string | null; startDate?: string | null },
+  tasks: { title: string; status: string; category: string }[]
+): string {
   const completed = tasks.filter((t) => t.status === "completed").length;
   const total = tasks.length;
-  const pending = tasks.filter((t) => t.status !== "completed").map((t) => t.title).slice(0, 5).join(", ");
+  const pending = tasks
+    .filter((t) => t.status !== "completed")
+    .map((t) => t.title)
+    .slice(0, 5)
+    .join(", ");
 
   return `You are an AI onboarding companion for ${user.name}, a new hire at an IT company. You are warm, knowledgeable, and helpful — like a friendly senior colleague.
 
@@ -81,11 +88,6 @@ router.post("/chat/send", requireAuth, async (req, res): Promise<void> => {
     .where(eq(chatMessagesTable.userId, user.id))
     .orderBy(asc(chatMessagesTable.createdAt));
 
-  const messages: OpenAI.Chat.ChatCompletionMessageParam[] = history.map((m) => ({
-    role: m.role as "user" | "assistant",
-    content: m.content,
-  }));
-
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
@@ -94,21 +96,27 @@ router.post("/chat/send", requireAuth, async (req, res): Promise<void> => {
   let fullResponse = "";
 
   try {
-    const stream = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: buildSystemPrompt(user, tasks) },
-        ...messages,
-      ],
-      stream: true,
-      max_tokens: 1024,
+    const systemPrompt = buildSystemPrompt(user, tasks);
+
+    const contents = history.map((m) => ({
+      role: m.role === "assistant" ? "model" : "user" as "user" | "model",
+      parts: [{ text: m.content }],
+    }));
+
+    const stream = await genai.models.generateContentStream({
+      model: "gemini-2.5-flash",
+      contents,
+      config: {
+        systemInstruction: systemPrompt,
+        maxOutputTokens: 8192,
+      },
     });
 
     for await (const chunk of stream) {
-      const delta = chunk.choices[0]?.delta?.content;
-      if (delta) {
-        fullResponse += delta;
-        res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
+      const text = chunk.text;
+      if (text) {
+        fullResponse += text;
+        res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
       }
     }
 
@@ -122,8 +130,7 @@ router.post("/chat/send", requireAuth, async (req, res): Promise<void> => {
     res.end();
   } catch (err: any) {
     const message = err?.message ?? "Unknown AI service error";
-    const status = err?.status ?? err?.statusCode ?? "";
-    req.log.error({ err, status }, `OpenAI error: ${message}`);
+    req.log.error({ err }, `Gemini error: ${message}`);
     res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
     res.end();
   }
